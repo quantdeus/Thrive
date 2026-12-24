@@ -564,12 +564,26 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         }
 
         var scene = modInterface?.CurrentScene;
-        var input = scene?.GetNodeOrNull<PlayerMicrobeInput>("PlayerMicrobeInput");
-        var stage = input?.GetParent() as MicrobeStage;
-
-        if (input == null || stage == null || !stage.HasPlayer)
+        if (scene == null || !GodotObject.IsInstanceValid(scene))
         {
-            directorStatus = "Waiting for a live player microbe in Microbe Stage.";
+            directorStatus = "Waiting for a playable Thrive stage.";
+            RefreshDirectorUI();
+            return;
+        }
+
+        var stageKey = IdentifyStage(scene);
+        lastDetectedStageKey = stageKey;
+        if (stageKey == "unknown")
+        {
+            directorStatus = "This scene is not one of the nine supported stages.";
+            RefreshDirectorUI();
+            return;
+        }
+
+        var snapshot = BuildStageSnapshot(scene, stageKey);
+        if (string.IsNullOrWhiteSpace(snapshot))
+        {
+            directorStatus = $"Waiting for the {GetStageLabel(stageKey)} simulation to finish loading.";
             RefreshDirectorUI();
             return;
         }
@@ -577,37 +591,122 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         directorRequestInFlight = true;
         try
         {
-            var snapshot = BuildMicrobeSnapshot(stage);
             var events = DrainEvents(15);
             var prompt =
-                $"Objective: {directorObjective}\n" +
-                $"Microbe snapshot: {snapshot}\n" +
-                $"Recent events: {events}\n" +
+                $"Current stage key: {stageKey}\n" +
+                $"Stage snapshot: {snapshot}\n" +
+                $"Director objective: {directorObjective}\n" +
+                $"Recent Thrive events: {events}\n" +
+                "Choose one conservative action from the allowlist for this stage. " +
+                "If the snapshot does not contain enough information, choose action none. " +
                 "Return a single JSON object only.";
 
             var reply = await OpenRouterClient.CompleteAsync(
-                apiKey, model, DIRECTOR_SYSTEM, prompt, 300, CancellationToken.None);
+                apiKey, model, DIRECTOR_SYSTEM, prompt, 360, CancellationToken.None);
 
             var decision = DeserializeJson<DirectorDecision>(reply.Content);
             if (decision == null)
                 throw new InvalidOperationException("The director response was not valid JSON.");
 
-            ApplyDirectorDecision(input, decision);
+            if (!ApplyStageDecision(scene, stageKey, decision))
+                throw new InvalidOperationException($"No supported controller was found for stage {stageKey}.");
 
             directorStatus =
-                $"Active • {decision.Intent} • {reply.RoutedModel}: {decision.Reason}";
+                $"{GetStageLabel(stageKey)} • {decision.Intent} • {reply.RoutedModel}: {LimitText(decision.Reason, 220)}";
             RefreshDirectorUI();
             RefreshEventsUI();
         }
         catch (Exception exception)
         {
-            GD.PrintErr("QuantDeus adaptive director failed: ", exception.Message);
+            GD.PrintErr("QuantDeus multi-stage director failed: ", exception.Message);
             directorStatus = "Director error: " + exception.Message;
             RefreshDirectorUI();
         }
         finally
         {
             directorRequestInFlight = false;
+        }
+    }
+
+    private static string IdentifyStage(Node scene)
+    {
+        switch (scene)
+        {
+            case MicrobeStage microbeStage:
+            {
+                var species = microbeStage.CurrentGame?.GameWorld.PlayerSpecies;
+                if (species == null)
+                    return "unknown";
+
+                return species.GetType().Name.Contains("Multicellular", StringComparison.OrdinalIgnoreCase)
+                    ? "multicellular"
+                    : "microbe";
+            }
+
+            case MacroscopicStage macroscopicStage:
+            {
+                var species = macroscopicStage.CurrentGame?.GameWorld.PlayerSpecies as MacroscopicSpecies;
+                return species?.MacroscopicType.ToString() switch
+                {
+                    "Aware" => "aware",
+                    "Awakened" => "awakening",
+                    "Macroscopic" => "macroscopic",
+                    _ => "macroscopic",
+                };
+            }
+
+            case SocietyStage:
+                return "society";
+
+            case IndustrialStage:
+                return "industrial";
+
+            case SpaceStage spaceStage:
+                return spaceStage.Ascended ? "ascension" : "space";
+
+            default:
+                return "unknown";
+        }
+    }
+
+    private static string GetStageLabel(string stageKey)
+    {
+        return stageKey switch
+        {
+            "microbe" => "Microbe stage",
+            "multicellular" => "Multicellular stage",
+            "macroscopic" => "Macroscopic stage",
+            "aware" => "Aware stage",
+            "awakening" => "Awakening stage",
+            "society" => "Society stage",
+            "industrial" => "Industrial stage",
+            "space" => "Space stage",
+            "ascension" => "Ascension stage",
+            _ => "Unknown stage",
+        };
+    }
+
+    private static string? BuildStageSnapshot(Node scene, string stageKey)
+    {
+        switch (scene)
+        {
+            case MicrobeStage microbeStage when microbeStage.HasPlayer:
+                return BuildMicrobeSnapshot(microbeStage);
+
+            case MacroscopicStage macroscopicStage when macroscopicStage.HasPlayer:
+                return BuildMacroscopicSnapshot(macroscopicStage, stageKey);
+
+            case SocietyStage societyStage:
+                return BuildStrategySnapshot(societyStage, societyStage.SocietyResources, stageKey);
+
+            case IndustrialStage industrialStage:
+                return BuildStrategySnapshot(industrialStage, industrialStage.SocietyResources, stageKey);
+
+            case SpaceStage spaceStage:
+                return BuildStrategySnapshot(spaceStage, spaceStage.SocietyResources, stageKey);
+
+            default:
+                return null;
         }
     }
 
@@ -619,7 +718,6 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         ref var health = ref player.Get<Health>();
         ref var storage = ref player.Get<CompoundStorage>();
         var atp = storage.Compounds.GetCompoundAmount(Compound.ATP);
-
         var healthPercent = health.MaxHealth > 0
             ? health.CurrentHealth / health.MaxHealth * 100
             : 0;
@@ -631,7 +729,76 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             $"state={control.State}; ATP={atp:0.00}; toxinCooldown={control.AgentEmissionCooldown:0.0}s";
     }
 
-    private void ApplyDirectorDecision(PlayerMicrobeInput input, DirectorDecision decision)
+    private static string BuildMacroscopicSnapshot(MacroscopicStage stage, string stageKey)
+    {
+        var player = stage.Player;
+        if (player == null)
+            return string.Empty;
+
+        return
+            $"stage={stageKey}; position=({player.GlobalPosition.X:0.0},{player.GlobalPosition.Y:0.0}," +
+            $"{player.GlobalPosition.Z:0.0}); velocity=({player.LinearVelocity.X:0.0}," +
+            $"{player.LinearVelocity.Y:0.0},{player.LinearVelocity.Z:0.0}); " +
+            $"movement=({player.MovementDirection.X:0.00},{player.MovementDirection.Y:0.00}," +
+            $"{player.MovementDirection.Z:0.00}); movementMode={player.MovementMode}; " +
+            $"actionInProgress={player.ActionInProgress}; actionProgress={player.ActionProgress:0.00}; " +
+            $"placingStructure={player.IsPlacingStructure}; brainPower={player.Species.BrainPower:0.0}; " +
+            $"muscularPower={player.Species.MuscularPower:0.0}; ascended={stage.Ascended}";
+    }
+
+    private static string BuildStrategySnapshot(
+        StrategyStageBase stage,
+        IResourceContainer resources,
+        string stageKey)
+    {
+        var resourceSummary = resources.GetAvailableResources()
+            .Take(10)
+            .Select(resource => $"{resource.InternalName}={resources.GetAvailableAmount(resource):0.0}");
+        var playerSpecies = stage.CurrentGame?.GameWorld.PlayerSpecies.FormattedName ?? "unknown";
+        var generation = stage.CurrentGame?.GameWorld.PlayerSpecies.Generation ?? 0;
+        var research = stage.CurrentlyResearchedTechnology?.ToString() ?? "none";
+        var resourceText = string.Join(", ", resourceSummary);
+
+        return
+            $"stage={stageKey}; playerSpecies={playerSpecies}; generation={generation}; " +
+            $"ascended={stage.Ascended}; currentResearch={research}; " +
+            $"resources=[{resourceText}]; strategyTimeScale={stage.GetWorldTimeMultiplier():0.0}";
+    }
+
+    private bool ApplyStageDecision(Node scene, string stageKey, DirectorDecision decision)
+    {
+        if (stageKey is "microbe" or "multicellular")
+        {
+            var input = scene.GetNodeOrNull<PlayerMicrobeInput>("PlayerMicrobeInput");
+            var stage = input?.GetParent() as MicrobeStage;
+            if (input == null || stage?.HasPlayer != true)
+                return false;
+
+            ApplyMicrobeDecision(input, decision);
+            return true;
+        }
+
+        if (stageKey is "macroscopic" or "aware" or "awakening")
+        {
+            var input = scene.GetNodeOrNull<PlayerMacroscopicInput>("PlayerMacroscopicInput");
+            var stage = input?.GetParent() as MacroscopicStage;
+            if (input == null || stage?.HasPlayer != true)
+                return false;
+
+            ApplyMacroscopicDecision(input, stage, decision);
+            return true;
+        }
+
+        if (scene is StrategyStageBase strategyStage)
+        {
+            ApplyStrategyDecision(strategyStage, stageKey, decision);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ApplyMicrobeDecision(PlayerMicrobeInput input, DirectorDecision decision)
     {
         var forward = Math.Clamp(decision.Forward, -1.0f, 1.0f);
         var strafe = Math.Clamp(decision.Strafe, -1.0f, 1.0f);
@@ -657,6 +824,87 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             input.EmitToxin();
             lastToxinActionUtc = now;
         }
+    }
+
+    private void ApplyMacroscopicDecision(
+        PlayerMacroscopicInput input,
+        MacroscopicStage stage,
+        DirectorDecision decision)
+    {
+        var forward = Math.Clamp(decision.Forward, -1.0f, 1.0f);
+        var strafe = Math.Clamp(decision.Strafe, -1.0f, 1.0f);
+        var vertical = Math.Clamp(decision.Vertical, -1.0f, 1.0f);
+        input.OnMovement(0.5, forward, strafe);
+
+        if (vertical > 0.35f)
+            input.SwimUpOrJump(0.5);
+        else if (vertical < -0.35f)
+            input.SwimDownOrCrouch(0.5);
+
+        var action = NormalizeStageAction("macroscopic", decision.Action);
+        if (!CanRunStageAction())
+            return;
+
+        switch (action)
+        {
+            case "open_inventory":
+                input.OpenInventory();
+                lastStageActionUtc = DateTime.UtcNow;
+                break;
+            case "open_build_menu":
+                input.OpenBuildMenu();
+                lastStageActionUtc = DateTime.UtcNow;
+                break;
+        }
+    }
+
+    private void ApplyStrategyDecision(
+        StrategyStageBase stage,
+        string stageKey,
+        DirectorDecision decision)
+    {
+        var action = NormalizeStageAction(stageKey, decision.Action);
+        if (action == "none" || !CanRunStageAction())
+            return;
+
+        switch (action)
+        {
+            case "open_build_menu" when stage is SocietyStage societyStage:
+                societyStage.PerformBuildOrOpenMenu();
+                lastStageActionUtc = DateTime.UtcNow;
+                break;
+            case "toggle_research":
+                stage.ToggleResearchScreen();
+                lastStageActionUtc = DateTime.UtcNow;
+                break;
+            case "reset_camera":
+                stage.ResetCamera();
+                lastStageActionUtc = DateTime.UtcNow;
+                break;
+        }
+    }
+
+    private bool CanRunStageAction()
+    {
+        return DateTime.UtcNow - lastStageActionUtc > TimeSpan.FromSeconds(40);
+    }
+
+    private static string NormalizeStageAction(string stageKey, string? action)
+    {
+        var normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
+
+        return stageKey switch
+        {
+            "microbe" or "multicellular" =>
+                normalized is "toggle_engulf" or "emit_toxin" ? normalized : "none",
+            "macroscopic" or "aware" or "awakening" =>
+                normalized is "open_inventory" or "open_build_menu" ? normalized : "none",
+            "society" =>
+                normalized is "open_build_menu" or "toggle_research" or "reset_camera" ? normalized : "none",
+            "industrial" or "space" or "ascension" =>
+                normalized is "toggle_research" or "reset_camera" ? normalized : "none",
+            _ => "none",
+        };
     }
 
     private async void SendAgentPrompt()
