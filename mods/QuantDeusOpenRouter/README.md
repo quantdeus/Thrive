@@ -23,9 +23,9 @@ The director identifies the stage from the actual Thrive stage objects and adjus
 |---|---|---|
 | Microbe | `MicrobeStage` | LLM-guided movement, engulf toggle, toxin emission |
 | Multicellular | `MicrobeStage` with a multicellular player species | Same microbe controller, labelled separately |
-| Macroscopic | `MacroscopicStage` | Creature movement and swim/jump axis, inventory/build menu |
-| Aware | `MacroscopicStage` with `MacroscopicSpeciesType.Aware` | Same macroscopic controller, stage-aware prompt |
-| Awakening | `MacroscopicStage` with `MacroscopicSpeciesType.Awakened` | Same macroscopic controller, stage-aware prompt |
+| Macroscopic | `MacroscopicStage` | Creature movement and swim/jump axis, inventory UI |
+| Aware | `MacroscopicStage` with `MacroscopicSpeciesType.Aware` | Same macroscopic controller, inventory UI, stage-aware prompt |
+| Awakening | `MacroscopicStage` with `MacroscopicSpeciesType.Awakened` | Same macroscopic controller, inventory and build-menu UI |
 | Society | `SocietyStage` | Research screen and build-menu UI assistance |
 | Industrial | `IndustrialStage` | Research screen and camera reset; industrial construction input is not implemented in the public player-input class |
 | Space | `SpaceStage` | Research screen and camera reset |
@@ -33,12 +33,12 @@ The director identifies the stage from the actual Thrive stage objects and adjus
 
 ### How the director operates
 
-- Requests one decision every 12 seconds while enabled.
+- Requests decisions every 15 seconds in creature stages and every 45 seconds in strategy stages while enabled.
 - Reads only a compact stage-specific snapshot and a bounded list of recent mod events.
 - Validates every requested action against a stage-specific allowlist before applying it.
 - Creature stages use the existing Thrive player input methods for movement and permitted actions.
 - Strategy stages use exposed, non-destructive UI methods. The director does not spend resources, place buildings, choose technologies, issue fleet orders, or alter the ECS world autonomously.
-- Strategy UI actions have a 40-second cooldown to avoid repeatedly opening and closing menus.
+- Strategy and macroscopic UI actions have a 40-second cooldown to avoid repeatedly opening and closing menus.
 - The player can pause the director at any time. It automatically pauses when the scene changes.
 
 **Important boundary:** "all nine stages" means all nine stages are recognised and receive stage-specific reasoning. It does not mean every stage has full autonomous gameplay control. Thrive's current mod API and player-input classes do not expose safe public actions for every strategic operation. The mod deliberately avoids inventing APIs or directly mutating simulation state.
