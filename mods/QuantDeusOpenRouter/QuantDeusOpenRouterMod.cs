@@ -707,7 +707,8 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
                 $"{agent.Name}: {answer}\n\n" +
                 $"Action: {agent.CurrentAction}\n" +
                 $"Trust: {agent.Trust:0} • Fear: {agent.Fear:0} • Curiosity: {agent.Curiosity:0}\n" +
-                $"Model: {reply.RoutedModel}");
+                $"New rules: {addedRules} • New content: {addedContent}\n" +
+                $"{FormatGeneratedContent(agent, addedContent)}\nModel: {reply.RoutedModel}");
         }
         catch (Exception exception)
         {
@@ -829,7 +830,9 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             $"Personality: {agent.Personality}\nGoals: {agent.Goals}\nBackstory: {agent.Backstory}\n" +
             $"Current action: {agent.CurrentAction}\nTrust: {agent.Trust:0}/100\n" +
             $"Fear: {agent.Fear:0}/100\nCuriosity: {agent.Curiosity:0}/100\n" +
-            $"Lore: {agent.Lore}\nRules: {rules}\nRecent memories:\n{memories}";
+            $"Lore: {agent.Lore}\nRules: {rules}\n" +
+            $"Existing content: {string.Join("; ", agent.GeneratedContent.TakeLast(5).Select(item => item.Title))}\n" +
+            $"Recent memories:\n{memories}";
     }
 
     private static int AddAgentRules(AgentProfile agent, List<AgentRule>? proposedRules)
@@ -910,7 +913,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             return string.Empty;
 
         var entries = agent.GeneratedContent.TakeLast(addedCount);
-        return string.Join("\\n", entries.Select(item =>
+        return string.Join("\n", entries.Select(item =>
             $"[{item.Kind}] {item.Title}: {item.Description}"));
     }
 
@@ -1014,7 +1017,9 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             $"{agent.Name} • {agent.Species}\n" +
             $"Role: {agent.Role}\nAction: {agent.CurrentAction}\n" +
             $"Trust: {agent.Trust:0} • Fear: {agent.Fear:0} • Curiosity: {agent.Curiosity:0}\n\n" +
-            $"{agent.Backstory}\n\nLore: {agent.Lore}");
+            $"{agent.Backstory}\n\nLore: {agent.Lore}\n" +
+            $"Generated content items: {agent.GeneratedContent.Count}\n" +
+            $"{FormatGeneratedContent(agent, Math.Min(5, agent.GeneratedContent.Count))}");
     }
 
     private void RefreshDirectorUI()
