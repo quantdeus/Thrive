@@ -543,7 +543,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         directorEnabled = !directorEnabled;
         directorStatus = directorEnabled
-            ? "Adaptive microbe pilot enabled. One decision is requested every 12 seconds."
+            ? "All-stage director enabled. Creature stages update every 15 seconds; strategy stages every 45 seconds."
             : "Director is paused.";
 
         RefreshDirectorUI();
@@ -573,6 +573,10 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         var stageKey = IdentifyStage(scene);
         lastDetectedStageKey = stageKey;
+        if (directorTimer != null && GodotObject.IsInstanceValid(directorTimer))
+            directorTimer.WaitTime = stageKey is "microbe" or "multicellular" or "macroscopic" or "aware" or "awakening"
+                ? 15
+                : 45;
         if (stageKey == "unknown")
         {
             directorStatus = "This scene is not one of the nine supported stages.";
@@ -607,6 +611,10 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             var decision = DeserializeJson<DirectorDecision>(reply.Content);
             if (decision == null)
                 throw new InvalidOperationException("The director response was not valid JSON.");
+
+            // Do not apply a delayed response to a scene that has already been replaced or paused.
+            if (!directorEnabled || !GodotObject.IsInstanceValid(scene) || modInterface?.CurrentScene != scene)
+                return;
 
             if (!ApplyStageDecision(scene, stageKey, decision))
                 throw new InvalidOperationException($"No supported controller was found for stage {stageKey}.");
@@ -780,7 +788,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         if (stageKey is "macroscopic" or "aware" or "awakening")
         {
-            var input = scene.GetNodeOrNull<PlayerMacroscopicInput>("PlayerMacroscopicInput");
+            var input = scene.GetNodeOrNull<PlayerMacroscopicInput>("PlayerMulticellularInput");
             var stage = input?.GetParent() as MacroscopicStage;
             if (input == null || stage?.HasPlayer != true)
                 return false;
@@ -841,7 +849,10 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         else if (vertical < -0.35f)
             input.SwimDownOrCrouch(0.5);
 
-        var action = NormalizeStageAction("macroscopic", decision.Action);
+        var action = NormalizeStageAction(stage.Player?.Species.MacroscopicType.ToString() == "Awakened"
+            ? "awakening"
+            : stage.Player?.Species.MacroscopicType.ToString() == "Aware" ? "aware" : "macroscopic",
+            decision.Action);
         if (!CanRunStageAction())
             return;
 
@@ -897,7 +908,9 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         {
             "microbe" or "multicellular" =>
                 normalized is "toggle_engulf" or "emit_toxin" ? normalized : "none",
-            "macroscopic" or "aware" or "awakening" =>
+            "macroscopic" or "aware" =>
+                normalized is "open_inventory" ? normalized : "none",
+            "awakening" =>
                 normalized is "open_inventory" or "open_build_menu" ? normalized : "none",
             "society" =>
                 normalized is "open_build_menu" or "toggle_research" or "reset_camera" ? normalized : "none",
