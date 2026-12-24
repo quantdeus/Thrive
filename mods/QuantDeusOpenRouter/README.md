@@ -28,6 +28,7 @@ A standalone C# mod for Thrive 2.0.0.0. It connects to OpenRouter and adds four 
 - Talk to them through the LLM.
 - Each profile has persistent trust, fear, curiosity, memories, and a current behaviour.
 - Those state values and memories are sent back in later turns, so the being's responses and declared behaviour evolve with the conversation.
+- When asked, a being can add up to three new text entries per turn (lore, missions, encounters, codex entries, or species notes) and up to three adaptive behaviour rules. New entries are displayed in the dialogue and stored in that being's local profile.
 
 **Scope:** these are mod-owned conversational beings, not yet native 3D NPCs or existing Thrive species. Thrive's public mod interface currently exposes stage and microbe events, not a stable general-purpose NPC dialogue/behaviour API.
 
