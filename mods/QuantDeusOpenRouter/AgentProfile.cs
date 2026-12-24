@@ -22,6 +22,7 @@ public sealed class AgentProfile
     public float Curiosity { get; set; } = 50;
     public List<string> Memories { get; set; } = new();
     public List<AgentRule> Rules { get; set; } = new();
+    public List<AgentContentItem> GeneratedContent { get; set; } = new();
 }
 
 /// <summary>
@@ -35,6 +36,16 @@ public sealed class AgentRule
 }
 
 /// <summary>
+///   A safe, text-only content item created by an agent.
+/// </summary>
+public sealed class AgentContentItem
+{
+    public string Kind { get; set; } = "codex_entry";
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+}
+
+/// <summary>
 ///   JSON response expected from the LLM for one agent dialogue turn.
 /// </summary>
 internal sealed class AgentTurn
@@ -45,6 +56,8 @@ internal sealed class AgentTurn
     public int FearDelta { get; set; }
     public int CuriosityDelta { get; set; }
     public string Memory { get; set; } = string.Empty;
+    public List<AgentRule> AddRules { get; set; } = new();
+    public List<AgentContentItem> AddedContent { get; set; } = new();
 }
 
 /// <summary>
