@@ -36,7 +36,8 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         "provide a cautious plan for that stage only. Return exactly one JSON object with fields: forward, strafe, " +
         "lookX, lookZ, vertical, intent, reason, action. Numeric movement fields must be in [-1,1]. " +
         "For microbe or multicellular: action is one of none, toggle_engulf, emit_toxin. " +
-        "For macroscopic, aware or awakening: action is one of none, open_inventory, open_build_menu. Use vertical for swimming or jumping. " +
+        "For macroscopic or aware: action is one of none, open_inventory. For awakening: action is one of none, open_inventory, open_build_menu. " +
+        "Use vertical for swimming or jumping in macroscopic, aware and awakening stages. " +
         "For society: action is one of none, open_build_menu, toggle_research, reset_camera. " +
         "For industrial: action is one of none, toggle_research, reset_camera; city building is not implemented by the public input API. " +
         "For space or ascension: action is one of none, toggle_research, reset_camera; do not invent fleet orders or construction APIs. " +
@@ -1294,7 +1295,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
     private void RefreshDirectorUI()
     {
         if (directorStatusLabel != null && GodotObject.IsInstanceValid(directorStatusLabel))
-            directorStatusLabel.Text = $"Detected: {GetStageLabel(lastDetectedStageKey)}\\n{directorStatus}";
+            directorStatusLabel.Text = $"Detected: {GetStageLabel(lastDetectedStageKey)}\n{directorStatus}";
 
         if (directorToggleButton != null && GodotObject.IsInstanceValid(directorToggleButton))
             directorToggleButton.Text = directorEnabled
