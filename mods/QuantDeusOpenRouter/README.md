@@ -1,45 +1,66 @@
-# QuantDeus Adaptive Intelligence 0.30 for Thrive
+# QuantDeus Adaptive Intelligence 0.50 for Thrive
 
-A standalone C# mod for Thrive 2.0.0.0. It connects to OpenRouter and adds four in-game panels: assistant chat, adaptive microbe pilot, persistent intelligent-being personas, and a prompt-driven content forge.
+A standalone C# code mod for Thrive 2.0.0.0. It connects to OpenRouter and provides four in-game tools:
 
-## Features
+1. General assistant chat.
+2. A stage-aware adaptive director for all nine Thrive stages.
+3. Persistent LLM-driven intelligent-being personas.
+4. A prompt-driven content forge with validated, data-only behaviour rules.
 
-### OpenRouter Auto Router
+## OpenRouter Auto Router
 
 - Defaults to `openrouter/auto`.
 - Accepts any compatible OpenRouter model slug through the model field.
 - Uses the OpenAI-compatible Chat Completions endpoint.
-- Shows the actual routed model returned by OpenRouter.
-- Keeps the API key in memory only. It is not written to the repo, agent store, save files, or logs.
+- Displays the routed model returned by OpenRouter.
+- Holds the API key in memory only. It is not written to the repository, agent store, or game save files.
 
-### Adaptive microbe pilot
+## Multi-Stage Director 0.50
 
-- Listens to Thrive's mod events for player damage, microbe spawn/death, chunks, and toxin emission.
-- Reads the player microbe's position, health, movement direction, state, and toxin cooldown.
-- Requests one bounded decision every 12 seconds while enabled.
-- Applies only validated movement values through Thrive's existing `PlayerMicrobeInput` and allows two existing actions: toggle engulf and emit toxin.
-- Stops on scene changes and can be paused at any time.
+The director identifies the stage from the actual Thrive stage objects and adjusts its snapshot, prompt, and action allowlist.
 
-**Scope:** this first adaptive director controls the player's microbe in Microbe Stage. It does not replace Thrive's internal AI for other organisms, modify auto-evo, or directly rewrite the ECS world. Other creatures remain controlled by Thrive's simulation systems.
+| Thrive stage | Actual Thrive implementation | 0.50 behaviour |
+|---|---|---|
+| Microbe | `MicrobeStage` | LLM-guided movement, engulf toggle, toxin emission |
+| Multicellular | `MicrobeStage` with a multicellular player species | Same microbe controller, labelled separately |
+| Macroscopic | `MacroscopicStage` | Creature movement and swim/jump axis, inventory/build menu |
+| Aware | `MacroscopicStage` with `MacroscopicSpeciesType.Aware` | Same macroscopic controller, stage-aware prompt |
+| Awakening | `MacroscopicStage` with `MacroscopicSpeciesType.Awakened` | Same macroscopic controller, stage-aware prompt |
+| Society | `SocietyStage` | Research screen and build-menu UI assistance |
+| Industrial | `IndustrialStage` | Research screen and camera reset; industrial construction input is not implemented in the public player-input class |
+| Space | `SpaceStage` | Research screen and camera reset |
+| Ascension | `SpaceStage` with `Ascended == true` | Ascension-aware strategy assistance |
 
-### Intelligent beings
+### How the director operates
+
+- Requests one decision every 12 seconds while enabled.
+- Reads only a compact stage-specific snapshot and a bounded list of recent mod events.
+- Validates every requested action against a stage-specific allowlist before applying it.
+- Creature stages use the existing Thrive player input methods for movement and permitted actions.
+- Strategy stages use exposed, non-destructive UI methods. The director does not spend resources, place buildings, choose technologies, issue fleet orders, or alter the ECS world autonomously.
+- Strategy UI actions have a 40-second cooldown to avoid repeatedly opening and closing menus.
+- The player can pause the director at any time. It automatically pauses when the scene changes.
+
+**Important boundary:** "all nine stages" means all nine stages are recognised and receive stage-specific reasoning. It does not mean every stage has full autonomous gameplay control. Thrive's current mod API and player-input classes do not expose safe public actions for every strategic operation. The mod deliberately avoids inventing APIs or directly mutating simulation state.
+
+## Intelligent Beings
 
 - Create fictional intelligent-life profiles with name, species, role, personality, goals, backstory, and lore.
 - Talk to them through the LLM.
-- Each profile has persistent trust, fear, curiosity, memories, and a current behaviour.
-- Those state values and memories are sent back in later turns, so the being's responses and declared behaviour evolve with the conversation.
-- When asked, a being can add up to three new text entries per turn (lore, missions, encounters, codex entries, or species notes) and up to three adaptive behaviour rules. New entries are displayed in the dialogue and stored in that being's local profile.
+- Each profile keeps trust, fear, curiosity, recent memories, and a current behaviour.
+- During dialogue a being can add up to three new text entries per turn (lore, missions, encounters, codex entries, or species notes) and up to three adaptive behaviour rules.
+- New content and rules are displayed in the dialogue and stored in that being's local profile.
 
-**Scope:** these are mod-owned conversational beings, not yet native 3D NPCs or existing Thrive species. Thrive's public mod interface currently exposes stage and microbe events, not a stable general-purpose NPC dialogue/behaviour API.
+**Scope:** these are mod-owned conversational beings, not yet native 3D NPCs or existing Thrive species. They influence their own persistent persona state and future responses. They do not yet drive the behaviour of actual world entities.
 
-### Agent Content Forge
+## Agent Content Forge
 
 - Describe a being in natural language.
-- The LLM returns a profile plus up to 12 declarative behaviour rules.
+- The LLM returns a profile plus declarative behaviour rules.
 - The mod validates each trigger, behaviour, and priority against an allowlist.
-- Profiles are saved locally in `user://quantdeus_openrouter_agents.json` and appear in the Intelligent Beings tab.
+- Profiles and generated text content are saved locally in `user://quantdeus_openrouter_agents.json`.
 
-The generated "scripts" are **data-only rules**, not arbitrary C#, GDScript, shell commands, or executable code. This lets an agent add persistent content and behavioural instructions without allowing model output to execute arbitrary code inside the game.
+Generated "scripts" are **data-only rules**, not arbitrary C#, GDScript, shell commands, or executable code. This allows agents to extend their own lore, missions, encounters, and behavioural priorities without executing model-generated source code inside the game.
 
 ## Build
 
@@ -67,23 +88,24 @@ The mod targets the same .NET runtime and game assemblies as the current `quantd
 1. In Thrive's Mod Manager, create a mod folder named `QuantDeusOpenRouter`.
 2. Copy `thrive_mod.json` into that folder.
 3. Copy the built `QuantDeusOpenRouter.dll` while preserving the relative `bin/Release/net11.0/` path.
-4. Enable **QuantDeus Adaptive Intelligence** and restart Thrive.
-5. Open **QuantDeus AI 0.30**, enter your OpenRouter key, and keep `openrouter/auto` as the model for automatic routing.
+4. Enable **QuantDeus Adaptive Intelligence 0.50** and restart Thrive.
+5. Open **QuantDeus AI 0.50**, enter your OpenRouter key, and keep `openrouter/auto` as the model for automatic routing.
 
 You can also set `OPENROUTER_API_KEY` before launching Thrive. The UI field will be prefilled from that environment variable.
 
 ## Privacy, cost, and safety
 
-- Requests include the prompt and the specific context described in each tab. The mod does not upload a save file.
-- The director sends a compact player-microbe snapshot plus recent mod events; it does not send the complete simulation.
-- Agent profiles are saved locally. The API key is never included in those files.
+- Requests include only the prompt and the specific context described in each tab. The mod does not upload a save file.
+- The director sends a compact stage snapshot plus recent mod events; it does not send the complete simulation.
+- Agent profiles and generated content are saved locally. The API key is never included in those files.
 - OpenRouter Auto Router has no separate router surcharge; each request is billed at the selected model's rate. Set an appropriate OpenRouter account budget and inspect the model shown after each response.
-- The mod does not compile or execute LLM-generated source code. All generated behaviour rules are validated data.
+- The mod does not compile or execute LLM-generated source code. Generated behaviour rules are validated data.
 
 The mod runs C# code inside the game process. Install it only from a source you trust.
 
 ## Compatibility and verification
 
 - Manifest target: Thrive `2.0.0.0`.
-- This is a source release candidate. It has not yet been compiled or manually tested in the Thrive game in the current environment.
-- Thrive's mod interface and internal stage classes can change between releases. Rebuild and retest against the exact game version you run.
+- Version: `0.50`.
+- This is a source release candidate. The code has been inspected against the Thrive source APIs, but it has not yet been compiled or manually tested in the Thrive game in the current environment.
+- Thrive's internal stage classes and input methods can change between releases. Rebuild and retest against the exact game version you run.
