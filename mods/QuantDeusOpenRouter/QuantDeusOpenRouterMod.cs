@@ -60,6 +60,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
     };
 
     private readonly ConcurrentQueue<string> recentEvents = new();
+    private readonly ConcurrentQueue<string> eventDisplayHistory = new();
     private readonly List<AgentProfile> agents = new();
     private readonly AgentStore agentStore = new();
 
@@ -194,8 +195,13 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
     private void QueueEvent(string eventText)
     {
         recentEvents.Enqueue(eventText);
+        eventDisplayHistory.Enqueue(eventText);
 
         while (recentEvents.Count > 40 && recentEvents.TryDequeue(out _))
+        {
+        }
+
+        while (eventDisplayHistory.Count > 40 && eventDisplayHistory.TryDequeue(out _))
         {
         }
     }
@@ -598,6 +604,8 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         ref var position = ref player.Get<WorldPosition>();
         ref var control = ref player.Get<MicrobeControl>();
         ref var health = ref player.Get<Health>();
+        ref var storage = ref player.Get<CompoundStorage>();
+        var atp = storage.Compounds.GetCompoundAmount(Compound.ATP);
 
         var healthPercent = health.MaxHealth > 0
             ? health.CurrentHealth / health.MaxHealth * 100
@@ -607,7 +615,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             $"position=({position.Position.X:0.0},{position.Position.Y:0.0},{position.Position.Z:0.0}); " +
             $"health={healthPercent:0}% ({health.CurrentHealth:0.0}/{health.MaxHealth:0.0}); " +
             $"movement=({control.MovementDirection.X:0.00},{control.MovementDirection.Z:0.00}); " +
-            $"state={control.State}; toxinCooldown={control.AgentEmissionCooldown:0.0}s";
+            $"state={control.State}; ATP={atp:0.00}; toxinCooldown={control.AgentEmissionCooldown:0.0}s";
     }
 
     private void ApplyDirectorDecision(PlayerMicrobeInput input, DirectorDecision decision)
@@ -838,13 +846,13 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
     private static string NormalizeAction(string action)
     {
-        var normalized = action.Trim().ToLowerInvariant();
+        var normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
         return normalized is "toggle_engulf" or "emit_toxin" ? normalized : "none";
     }
 
     private static string NormalizeAgentAction(string action)
     {
-        var normalized = action.Trim().ToLowerInvariant();
+        var normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
         return IsAllowedBehaviour(normalized) ? normalized : "observe";
     }
 
@@ -856,7 +864,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
     private static string NormalizeTrigger(string trigger)
     {
-        var normalized = trigger.Trim().ToLowerInvariant();
+        var normalized = (trigger ?? string.Empty).Trim().ToLowerInvariant();
         return normalized is "player_communicates" or "player_threatens" or "player_offers_help" or
             "low_trust" or "high_trust" or "new_discovery"
             ? normalized
