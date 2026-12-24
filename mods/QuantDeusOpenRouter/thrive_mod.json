@@ -1,0 +1,16 @@
+{
+  "Name": "QuantDeus OpenRouter Assistant",
+  "InternalName": "QuantDeusOpenRouter",
+  "Author": "QuantDeus",
+  "Version": "0.1.0",
+  "Description": "An optional in-game LLM chat panel powered by OpenRouter.",
+  "LongDescription": "Adds a small assistant overlay. The player chooses the model and supplies their own OpenRouter API key. The key is kept in memory only and is never written to the mod folder or sent anywhere except OpenRouter.",
+  "InfoUrl": "https://github.com/quantdeus/Thrive/tree/feature/quantdeus-openrouter-mod/mods/QuantDeusOpenRouter",
+  "License": "MIT",
+  "RecommendedThriveVersion": "2.0.0.0",
+  "MinimumThriveVersion": "2.0.0.0",
+  "MaximumThriveVersion": "",
+  "ModAssembly": "bin/Release/net11.0/QuantDeusOpenRouter.dll",
+  "AssemblyModClass": "QuantDeusOpenRouter.QuantDeusOpenRouterMod",
+  "RequiresRestart": true
+}
