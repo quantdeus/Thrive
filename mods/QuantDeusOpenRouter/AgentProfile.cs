@@ -84,6 +84,7 @@ internal sealed class DirectorDecision
     public float Strafe { get; set; }
     public float LookX { get; set; }
     public float LookZ { get; set; } = -1;
+    public float Vertical { get; set; }
     public string Intent { get; set; } = "observe";
     public string Reason { get; set; } = string.Empty;
     public string Action { get; set; } = "none";
