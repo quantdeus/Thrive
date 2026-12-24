@@ -274,6 +274,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             CustomMinimumSize = new Vector2(0, 38),
         };
         credentials.AddChild(apiKeyInput);
+        apiKeyInput.TextChanged += text => sessionApiKey = text;
 
         modelInput = new LineEdit
         {
@@ -283,6 +284,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             CustomMinimumSize = new Vector2(240, 38),
         };
         credentials.AddChild(modelInput);
+        modelInput.TextChanged += text => selectedModel = string.IsNullOrWhiteSpace(text) ? DEFAULT_MODEL : text.Trim();
 
         var tabs = new TabContainer
         {
@@ -844,13 +846,13 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         return JsonSerializer.Deserialize<T>(json, JsonOptions);
     }
 
-    private static string NormalizeAction(string action)
+    private static string NormalizeAction(string? action)
     {
         var normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
         return normalized is "toggle_engulf" or "emit_toxin" ? normalized : "none";
     }
 
-    private static string NormalizeAgentAction(string action)
+    private static string NormalizeAgentAction(string? action)
     {
         var normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
         return IsAllowedBehaviour(normalized) ? normalized : "observe";
@@ -862,7 +864,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
             "avoid" or "flee" or "defend" or "trade" or "observe";
     }
 
-    private static string NormalizeTrigger(string trigger)
+    private static string NormalizeTrigger(string? trigger)
     {
         var normalized = (trigger ?? string.Empty).Trim().ToLowerInvariant();
         return normalized is "player_communicates" or "player_threatens" or "player_offers_help" or
