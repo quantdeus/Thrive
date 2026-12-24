@@ -36,7 +36,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         "provide a cautious plan for that stage only. Return exactly one JSON object with fields: forward, strafe, " +
         "lookX, lookZ, vertical, intent, reason, action. Numeric movement fields must be in [-1,1]. " +
         "For microbe or multicellular: action is one of none, toggle_engulf, emit_toxin. " +
-        "For macroscopic, aware or awakening: action is one of none, interact, open_inventory, open_build_menu, swim_up, swim_down. " +
+        "For macroscopic, aware or awakening: action is one of none, open_inventory, open_build_menu. Use vertical for swimming or jumping. " +
         "For society: action is one of none, open_build_menu, toggle_research, reset_camera. " +
         "For industrial: action is one of none, toggle_research, reset_camera; city building is not implemented by the public input API. " +
         "For space or ascension: action is one of none, toggle_research, reset_camera; do not invent fleet orders or construction APIs. " +
@@ -376,7 +376,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         tab.AddChild(new Label
         {
-            Text = "One adaptive director for all nine Thrive stages. It switches behaviour by stage; creature stages can be piloted, strategy stages receive safe UI assistance and planning.",
+            Text = "One adaptive director recognises all nine stages: Microbe, Multicellular, Macroscopic, Aware, Awakening, Society, Industrial, Space and Ascension. It pilots creature movement; strategy stages receive limited, safe research/build-menu assistance because full autonomous construction APIs are not exposed.",
         });
 
         directorObjectiveInput = new LineEdit
@@ -1281,7 +1281,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
     private void RefreshDirectorUI()
     {
         if (directorStatusLabel != null && GodotObject.IsInstanceValid(directorStatusLabel))
-            directorStatusLabel.Text = directorStatus;
+            directorStatusLabel.Text = $"Detected: {GetStageLabel(lastDetectedStageKey)}\\n{directorStatus}";
 
         if (directorToggleButton != null && GodotObject.IsInstanceValid(directorToggleButton))
             directorToggleButton.Text = directorEnabled
