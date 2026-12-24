@@ -946,7 +946,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         if (directorEventsOutput == null || !GodotObject.IsInstanceValid(directorEventsOutput))
             return;
 
-        directorEventsOutput.Text = string.Join("\n", recentEvents.ToArray().TakeLast(25));
+        directorEventsOutput.Text = string.Join("\n", eventDisplayHistory.ToArray().TakeLast(25));
     }
 
     private string DrainEvents(int maximum)
