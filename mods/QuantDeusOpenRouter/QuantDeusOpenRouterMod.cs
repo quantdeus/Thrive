@@ -43,6 +43,8 @@ public sealed class QuantDeusOpenRouterMod : IMod
     private TextEdit? responseOutput;
     private Label? statusLabel;
     private Button? sendButton;
+    private string sessionApiKey = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? string.Empty;
+    private string selectedModel = DEFAULT_MODEL;
 
     /// <inheritdoc/>
     public bool Initialize(IModInterface modInterface, ModInfo currentModInfo)
@@ -65,6 +67,8 @@ public sealed class QuantDeusOpenRouterMod : IMod
 
         activeOverlay = null;
         ClearControlReferences();
+        sessionApiKey = string.Empty;
+        selectedModel = DEFAULT_MODEL;
         modInterface = null;
         return true;
     }
@@ -147,7 +151,7 @@ public sealed class QuantDeusOpenRouterMod : IMod
             Name = "ApiKey",
             Secret = true,
             PlaceholderText = "sk-or-v1-…",
-            Text = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? string.Empty,
+            Text = sessionApiKey,
             CustomMinimumSize = new Vector2(0, 36),
         };
         layout.AddChild(apiKeyInput);
@@ -160,7 +164,7 @@ public sealed class QuantDeusOpenRouterMod : IMod
         modelInput = new LineEdit
         {
             Name = "Model",
-            Text = DEFAULT_MODEL,
+            Text = selectedModel,
             PlaceholderText = "например, openai/gpt-5.2",
             CustomMinimumSize = new Vector2(0, 36),
         };
@@ -234,6 +238,9 @@ public sealed class QuantDeusOpenRouterMod : IMod
             SetStatus(status, "Сначала напиши вопрос.");
             return;
         }
+
+        sessionApiKey = key;
+        selectedModel = model;
 
         if (button != null && GodotObject.IsInstanceValid(button))
             button.Disabled = true;
