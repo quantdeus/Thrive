@@ -9,15 +9,15 @@
   <!-- Build Thrive once in Godot .NET before building this standalone code mod. -->
   <ItemGroup>
     <Reference Include="GodotSharp">
-      <HintPath>..\..\.godot\mono\temp\bin\$(Configuration)\GodotSharp.dll</HintPath>
+      <HintPath>..\..\.godot\mono\temp\bin\Debug\GodotSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Thrive">
-      <HintPath>..\..\.godot\mono\temp\bin\$(Configuration)\Thrive.dll</HintPath>
+      <HintPath>..\..\.godot\mono\temp\bin\Debug\Thrive.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Arch">
-      <HintPath>..\..\.godot\mono\temp\bin\$(Configuration)\Arch.dll</HintPath>
+      <HintPath>..\..\.godot\mono\temp\bin\Debug\Arch.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
