@@ -125,7 +125,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         modInterface.OnMicrobeDied += OnMicrobeDied;
 
         agents.AddRange(agentStore.Load().Take(MAX_AGENTS));
-        GD.Print("QuantDeus OpenRouter 0.30 loaded");
+        GD.Print("QuantDeus Adaptive Intelligence 0.50 loaded");
         return true;
     }
 
@@ -244,7 +244,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         var toggle = new Button
         {
             Name = "ToggleAssistant",
-            Text = "QuantDeus AI 0.30",
+            Text = "QuantDeus AI 0.50",
             Position = new Vector2(22, 22),
             Size = new Vector2(190, 44),
         };
