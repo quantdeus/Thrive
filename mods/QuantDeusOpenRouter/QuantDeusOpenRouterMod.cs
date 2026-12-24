@@ -32,12 +32,17 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
         "Отделяй наблюдения от гипотез. Не выдумывай игровые данные: тебе передаются только указанные в запросе сведения.";
 
     private const string DIRECTOR_SYSTEM =
-        "You are the adaptive microbe-stage director for Thrive. Choose a cautious next movement for the player's microbe " +
-        "using only the supplied snapshot. Return exactly one JSON object with fields: forward, strafe, lookX, lookZ, " +
-        "intent, reason, action. forward and strafe must be numbers in [-1,1]. lookX and lookZ must describe a non-zero " +
-        "direction. action must be one of: none, toggle_engulf, emit_toxin. Use none by default. Never claim to see objects " +
-        "or resources that are not in the snapshot. If health is low or recent damage is reported, prioritize escape. " +
-        "Do not repeat toggle_engulf unless the reported state requires it.";
+        "You are the multi-stage adaptive director for Thrive. Read the supplied stage key and factual snapshot, then " +
+        "provide a cautious plan for that stage only. Return exactly one JSON object with fields: forward, strafe, " +
+        "lookX, lookZ, vertical, intent, reason, action. Numeric movement fields must be in [-1,1]. " +
+        "For microbe or multicellular: action is one of none, toggle_engulf, emit_toxin. " +
+        "For macroscopic, aware or awakening: action is one of none, interact, open_inventory, open_build_menu, swim_up, swim_down. " +
+        "For society: action is one of none, open_build_menu, toggle_research, reset_camera. " +
+        "For industrial: action is one of none, toggle_research, reset_camera; city building is not implemented by the public input API. " +
+        "For space or ascension: action is one of none, toggle_research, reset_camera; do not invent fleet orders or construction APIs. " +
+        "Never request an action that is not listed for the current stage. Prefer none when uncertain. " +
+        "Never claim to see objects, resources, units, technologies or events not present in the snapshot. " +
+        "Prioritize survival for creature stages and resource/research awareness for strategy stages.";
 
     private const string AGENT_SYSTEM =
         "You are roleplaying a fictional intelligent being inside a science simulation. Stay consistent with the supplied " +
@@ -80,6 +85,8 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
     private string selectedModel = DEFAULT_MODEL;
     private string directorObjective = "Survive, explore safely, and avoid unnecessary combat.";
     private string directorStatus = "Director is paused.";
+    private string lastDetectedStageKey = "unknown";
+    private DateTime lastStageActionUtc = DateTime.MinValue;
 
     private DateTime lastEngulfActionUtc = DateTime.MinValue;
     private DateTime lastToxinActionUtc = DateTime.MinValue;
@@ -369,7 +376,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         tab.AddChild(new Label
         {
-            Text = "Autopilot currently operates the player's microbe in Microbe Stage. It does not replace Thrive's other AI systems.",
+            Text = "One adaptive director for all nine Thrive stages. It switches behaviour by stage; creature stages can be piloted, strategy stages receive safe UI assistance and planning.",
         });
 
         directorObjectiveInput = new LineEdit
@@ -382,7 +389,7 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         directorToggleButton = new Button
         {
-            Text = "Start adaptive microbe pilot",
+            Text = "Start all-stage director",
             CustomMinimumSize = new Vector2(0, 42),
         };
         directorToggleButton.Pressed += ToggleDirector;
@@ -1030,8 +1037,8 @@ public sealed partial class QuantDeusOpenRouterMod : IMod
 
         if (directorToggleButton != null && GodotObject.IsInstanceValid(directorToggleButton))
             directorToggleButton.Text = directorEnabled
-                ? "Pause adaptive microbe pilot"
-                : "Start adaptive microbe pilot";
+                ? "Pause all-stage director"
+                : "Start all-stage director";
     }
 
     private void RefreshEventsUI()
